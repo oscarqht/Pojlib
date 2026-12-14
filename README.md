@@ -6,6 +6,41 @@ A Minecraft: Java Edition launcher library partially made with elements from Poj
 
 This library was initially meant for use in QuestCraft but has turned into the perfect library for Minecraft: Java Edition launchers. This includes everything needed for a basic and (soon) even advanced MCJE launchers written in Java (or any other language with interop).
 
+## Launch an installed instance offline
+
+Use an existing, licensed Java Edition installation with its runtime, client, libraries,
+assets and mods already installed. After the usual Android activity initialization:
+
+```java
+MinecraftInstances instances = API.loadAll(); // Handle IOException in the caller.
+MinecraftInstances.Instance instance = API.load(instances, "My World");
+if (instance == null) {
+    throw new IllegalStateException("Instance not installed");
+}
+API.launchInstance(activity, "Local_Player", instance);
+```
+
+`launchInstance` needs no account or session and does not request demo mode. It does
+not grant a license or access to Realms, authenticated servers or profile services.
+For a strictly offline launch, skip `API.prelaunch`: it checks connectivity and may
+update mods and download missing files. Installation and updates still require a network.
+
+### Migrating launchers
+
+- Rebuild Java and Unity/JNI callers. Replace the `MinecraftAccount` argument in
+  `API.launchInstance` and `InstanceHandler.launchInstance` with a `String` player name.
+  Direct callers use `instance.generateLaunchArgs(playerName)`.
+- Supply 1–16 ASCII letters, digits or underscores. Invalid names throw
+  `IllegalArgumentException`. The UUID is derived from the UTF-8 bytes of
+  `OfflinePlayer:<name>` using `UUID.nameUUIDFromBytes`. Keep the spelling and case
+  stable: a different name or a former online UUID can select different player data.
+- Remove Microsoft sign-in and account selection UI, `API.login`, `API.removeAccount`,
+  and references to `currentAcc`, `msaMessage`, `profileName`, `profileUUID`,
+  `profileImage` and `isDemoMode`. Pojlib no longer stores or reads credentials.
+  On upgrade, the host app should clean up its old `getFilesDir()/accounts/<uuid>.json`
+  files and `getExternalFilesDir(null)/cache_data/serialized_cache.json`. Existing
+  instances do not need conversion.
+
 ## Contributing
 
 Contributions are always welcome!

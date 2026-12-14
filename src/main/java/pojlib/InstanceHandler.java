@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -22,7 +23,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
-import pojlib.account.MinecraftAccount;
 import pojlib.install.FabricMeta;
 import pojlib.install.Installer;
 import pojlib.install.MinecraftMeta;
@@ -114,7 +114,7 @@ public class InstanceHandler {
         });
     }
 
-    //creates a new instance of a minecraft version, install game + mod loader, stores non login related launch info to json
+    //creates a new instance of a minecraft version, install game + mod loader, stores instance launch info to json
     public static MinecraftInstances.Instance create(Activity activity, MinecraftInstances instances, String instanceName, String gameDir, boolean useDefaultMods, String minecraftVersion, String modLoader, String imageURL, Consumer<MinecraftInstances.Instance> postInstall) {
         File instancesFile = new File(gameDir + "/instances.json");
         if (instancesFile.exists()) {
@@ -333,12 +333,13 @@ public class InstanceHandler {
         return instanceDir.delete();
     }
 
-    public static void launchInstance(Activity activity, MinecraftAccount account, MinecraftInstances.Instance instance) {
+    public static void launchInstance(Activity activity, String playerName, MinecraftInstances.Instance instance) {
+        List<String> launchArgs = instance.generateLaunchArgs(playerName);
         try {
             API.currentInstance = instance;
             JREUtils.redirectAndPrintJRELog();
             VLoader.setAndroidInitInfo(activity);
-            JREUtils.launchJavaVM(activity, instance.generateLaunchArgs(account), instance);
+            JREUtils.launchJavaVM(activity, launchArgs, instance);
         } catch (Throwable e) {
             e.printStackTrace();
         }
