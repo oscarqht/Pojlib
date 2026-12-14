@@ -5,12 +5,13 @@ import com.google.gson.JsonPrimitive;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
-import pojlib.account.MinecraftAccount;
 import pojlib.API;
 import pojlib.InstanceHandler;
 import pojlib.util.Constants;
@@ -78,21 +79,17 @@ public class MinecraftInstances {
         public ProjectInfo[] extProjects;
         public boolean defaultMods;
 
-        public List<String> generateLaunchArgs(MinecraftAccount account) {
-            String[] mcArgs = {"--username", account.username, "--version", versionName, "--gameDir", gameDir,
-                    "--assetsDir", assetsDir, "--assetIndex", assetIndex, "--uuid", account.uuid.replace("-", ""),
-                    "--accessToken", account.accessToken, "--userType", account.userType, "--versionType", "release"};
-
-            List<String> allArgs = new ArrayList<>();
-            allArgs.add("-cp");
-            allArgs.add(classpath);
-            allArgs.add(mainClass);
-            allArgs.addAll(Arrays.asList(mcArgs));
-            if (account.isDemoMode) {
-                allArgs.add("--demo");
+        public List<String> generateLaunchArgs(String playerName) {
+            if (playerName == null || !playerName.matches("[A-Za-z0-9_]{1,16}")) {
+                throw new IllegalArgumentException("Player name must be 1-16 ASCII letters, digits or underscores");
             }
+            UUID uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + playerName).getBytes(StandardCharsets.UTF_8));
 
-            return allArgs;
+            // The game requires the option even offline. Pass an empty value, not a credential.
+            return new ArrayList<>(Arrays.asList("-cp", classpath, mainClass,
+                    "--username", playerName, "--version", versionName, "--gameDir", gameDir,
+                    "--assetsDir", assetsDir, "--assetIndex", assetIndex, "--uuid", uuid.toString().replace("-", ""),
+                    "--accessToken", "", "--userType", "legacy", "--versionType", "release"));
         }
 
         public ProjectInfo[] toArray() {

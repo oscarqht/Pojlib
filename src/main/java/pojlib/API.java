@@ -5,19 +5,13 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 
-import androidx.annotation.Nullable;
-
-import com.google.gson.JsonObject;
-
 import org.lwjgl.glfw.CallbackBridge;
 
-import pojlib.account.MinecraftAccount;
 import pojlib.util.JREUtils;
 import pojlib.util.Logger;
 import pojlib.util.download.DownloadManager;
 import pojlib.util.json.MinecraftInstances;
 import pojlib.util.Constants;
-import pojlib.account.LoginHelper;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -31,21 +25,12 @@ import java.util.concurrent.ExecutionException;
  */
 public class API {
 
-    public static String msaMessage = "";
     public static String model = "Quest";
-    private static boolean hasQueried = false;
-    private static JsonObject initialResponse;
     public static boolean ignoreInstanceName;
     public static boolean customRAMValue = false;
-    public static String profileImage;
-    public static String profileName;
-    public static String profileUUID;
     public static String memoryValue = "1800";
     public static boolean developerMods;
-    public static MinecraftAccount currentAcc;
-    public static boolean isDemoMode;
     public static MinecraftInstances.Instance currentInstance;
-    private static boolean hasWifi;
     public static boolean advancedDebugger;
     public static boolean gameReady = false;
 
@@ -174,8 +159,8 @@ public class API {
      */
     public static void prelaunch(Activity activity, MinecraftInstances instances, MinecraftInstances.Instance instance) {
         gameReady = false;
-        instance.updateMods(instances);
         if (hasConnection(activity)) {
+            instance.updateMods(instances);
             try {
                 JREUtils.prelaunchCheck(activity, instance);
             } catch (IOException | ExecutionException | InterruptedException e) {
@@ -190,15 +175,16 @@ public class API {
     }
 
     /**
-     * Launch an instance
+     * Launch an installed instance for local play without signing in.
      *
      * @param activity Android activity object
-     * @param account Account object
+     * @param playerName Local player name (1-16 ASCII letters, digits or underscores)
      * @param instance Instance object from {@link API#createNewInstance(Activity, MinecraftInstances, String, boolean, String, String, String)}
      *                 or {@link API#load(MinecraftInstances, String)}
+     * @throws IllegalArgumentException if the player name is invalid
      */
-    public static void launchInstance(Activity activity, MinecraftAccount account, MinecraftInstances.Instance instance) {
-        InstanceHandler.launchInstance(activity, account, instance);
+    public static void launchInstance(Activity activity, String playerName, MinecraftInstances.Instance instance) {
+        InstanceHandler.launchInstance(activity, playerName, instance);
     }
 
     /**
@@ -209,56 +195,6 @@ public class API {
     public static void restartLauncher(Activity activity) {
         Logger.getInstance().appendToLog("QuestCraft: Restarting launcher...");
         CallbackBridge.restartUnitySession(activity);
-    }
-
-    /**
-     * Removes the user account
-     *
-     * @param activity The base directory where minecraft should be setup
-     * @param uuid The uuid of the profile to remove
-     * @return True if removal was successful
-     */
-    public static boolean removeAccount(Activity activity, String uuid) {
-        if(currentAcc.uuid.equals(uuid)) {
-            currentAcc = null;
-        }
-        return MinecraftAccount.removeAccount(activity, uuid);
-    }
-
-    /**
-     * Start the login process
-     *
-     * @param activity Android activity object
-     */
-    public static void login(Activity activity, @Nullable String accountUUID)
-    {
-        if(accountUUID == null) {
-            currentAcc = null;
-            LoginHelper.login(activity);
-            return;
-        }
-
-        MinecraftAccount acc = MinecraftAccount.load(activity.getFilesDir() + "/accounts", accountUUID);
-        if(acc != null && (acc.expiresOn >= System.currentTimeMillis() || !hasConnection(activity) || acc.isDemoMode)) {
-            API.profileImage = MinecraftAccount.getSkinFaceUrl(acc);
-            API.profileName = acc.username;
-            API.profileUUID = acc.uuid;
-            API.isDemoMode = acc.isDemoMode;
-            currentAcc = acc;
-            return;
-        } else if(acc != null && acc.expiresOn < System.currentTimeMillis()) {
-            MinecraftAccount refreshed = LoginHelper.refreshAccount(activity, accountUUID);
-            if(refreshed != null) {
-                API.profileImage = MinecraftAccount.getSkinFaceUrl(refreshed);
-                API.profileName = refreshed.username;
-                API.profileUUID = refreshed.uuid;
-                API.isDemoMode = refreshed.isDemoMode;
-                currentAcc = refreshed;
-                return;
-            }
-        }
-
-        LoginHelper.login(activity);
     }
 
     /**
@@ -282,16 +218,13 @@ public class API {
                 HttpURLConnection conn = (HttpURLConnection)url.openConnection();
                 conn.connect();
                 conn.disconnect();
-                hasWifi = true;
                 return true;
             } catch (Exception e) {
-                Logger.getInstance().appendToLog("WARN! Unable to reach Microsoft servers!");
-                hasWifi = false;
+                Logger.getInstance().appendToLog("WARN! Unable to reach the Minecraft version manifest!");
                 return false;
             }
         } else {
             Logger.getInstance().appendToLog("WARN! Device has no wifi connection!");
-            hasWifi = false;
             return false;
         }
     }
